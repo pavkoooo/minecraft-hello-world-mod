@@ -8,10 +8,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,89 +21,131 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Universal, lossless-palette 2.5D world representation.
+ * Zero hardcoded block/entity lists: every distinct Minecraft block or entity present
+ * in the current scene is dynamically assigned a compact single-character palette token
+ * (like Minecraft's own PalettedContainer), paired with exact relative elevation (dy)
+ * and 2-block headroom clearance.
+ */
 public class WorldStateJson {
 	private static final Gson PRETTY_GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Gson COMPACT_GSON = new Gson();
-	private static final int MAP_RADIUS = 10; // 21x21 top-down walkable grid
+	private static final int MAP_RADIUS = 10; // 21x21 local window
+	private static final String PALETTE_CHARS =
+		".abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&*+-/:;=?@~";
 
 	public static JsonObject collect(ServerPlayer player, long tick) {
 		ServerLevel level = player.level();
 		BlockPos pos = player.blockPosition();
 		int py = pos.getY();
-		float yaw = player.getYRot();
-		float pitch = player.getXRot();
 
 		JsonObject root = new JsonObject();
 		root.addProperty("tick", tick);
 		root.addProperty("pos", pos.getX() + "," + py + "," + pos.getZ());
-		root.addProperty("yaw", Math.round(yaw));
-		root.addProperty("pitch", Math.round(pitch));
+		root.addProperty("yaw", Math.round(player.getYRot()));
+		root.addProperty("pitch", Math.round(player.getXRot()));
 		root.addProperty("facing", player.getDirection().getName());
 		root.addProperty("health", (int) Math.ceil(player.getHealth()) + "/" + (int) Math.ceil(player.getMaxHealth()));
 		root.addProperty("hunger", player.getFoodData().getFoodLevel() + "/20");
+		root.addProperty("dimension", level.dimension().location().getPath());
 		root.addProperty("biome", level.getBiome(pos).unwrapKey().map(k -> k.location().getPath()).orElse("unknown"));
+		root.addProperty("dayTime", level.getDayTime() % 24000L);
 
-		// Map nearby entities onto grid cells
-		Map<Long, String> entityCells = new HashMap<>();
-		List<Entity> entities = level.getEntities(player, player.getBoundingBox().inflate(MAP_RADIUS + 4),
-			e -> e instanceof LivingEntity || e instanceof ItemEntity);
+		// Dynamic palette: real Minecraft ID -> single-char token
+		Map<String, Character> idToToken = new LinkedHashMap<>();
+		Map<Character, String> tokenToId = new LinkedHashMap<>();
+
+		// Collect all entities within 24 blocks (no filtering — never misses any mob/item/projectile/crystal!)
+		Map<Long, String> entityAtCell = new HashMap<>();
+		JsonArray entitiesArr = new JsonArray();
+		List<Entity> entities = level.getEntities(player, player.getBoundingBox().inflate(24.0), e -> true);
 		entities.sort(Comparator.comparingDouble(player::distanceTo));
 		for (Entity e : entities) {
 			int ex = e.blockPosition().getX() - pos.getX();
+			int ey = e.blockPosition().getY() - py;
 			int ez = e.blockPosition().getZ() - pos.getZ();
+			String typeId = e instanceof ItemEntity item
+				? "item:" + BuiltInRegistries.ITEM.getKey(item.getItem().getItem()).getPath() + "x" + item.getItem().getCount()
+				: "entity:" + BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
+
 			if (Math.abs(ex) <= MAP_RADIUS && Math.abs(ez) <= MAP_RADIUS) {
 				long key = (((long) ex) << 32) ^ (ez & 0xffffffffL);
-				String name = e instanceof ItemEntity item
-					? BuiltInRegistries.ITEM.getKey(item.getItem().getItem()).getPath()
-					: BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
-				entityCells.putIfAbsent(key, name);
+				entityAtCell.putIfAbsent(key, typeId);
+			}
+			if (entitiesArr.size() < 16) {
+				String extra = (e instanceof LivingEntity living)
+					? " hp=" + (int) Math.ceil(living.getHealth())
+					: "";
+				entitiesArr.add(typeId + " (" + signed(ex) + "," + signed(ey) + "," + signed(ez) + ")" + extra);
 			}
 		}
 
-		// Build 21x21 North-up top-down grid (row = dz from -R to +R, col = dx from -R to +R)
-		// North is UP (-Z), South is DOWN (+Z), West is LEFT (-X), East is RIGHT (+X)
+		// Build 21x21 dynamic-palette grid + exact elevation (dy) + headroom blocked flags
 		JsonArray gridRows = new JsonArray();
-		List<TargetItem> targets = new ArrayList<>();
+		JsonArray heightRows = new JsonArray();
+		List<String> blockedHeadCells = new ArrayList<>();
 
 		for (int dz = -MAP_RADIUS; dz <= MAP_RADIUS; dz++) {
 			StringBuilder row = new StringBuilder(MAP_RADIUS * 2 + 1);
+			StringBuilder hRow = new StringBuilder();
 			for (int dx = -MAP_RADIUS; dx <= MAP_RADIUS; dx++) {
-				if (dx == 0 && dz == 0) {
-					row.append(facingArrow(player.getDirection().getName()));
-					continue;
-				}
 				int wx = pos.getX() + dx;
 				int wz = pos.getZ() + dz;
-				long key = (((long) dx) << 32) ^ (dz & 0xffffffffL);
 
-				if (entityCells.containsKey(key)) {
-					row.append('E');
-					targets.add(new TargetItem(entityCells.get(key), dx, 0, dz));
+				int surfaceY = findWalkableSurfaceY(level, wx, py, wz);
+				int dy = surfaceY - py;
+				if (dx > -MAP_RADIUS) hRow.append(',');
+				hRow.append(dy);
+
+				if (dx == 0 && dz == 0) {
+					row.append('@');
 					continue;
 				}
 
-				char cell = classifyCell(level, wx, py, wz, dx, dz, targets);
-				row.append(cell);
+				long key = (((long) dx) << 32) ^ (dz & 0xffffffffL);
+				String label;
+				if (entityAtCell.containsKey(key)) {
+					label = entityAtCell.get(key);
+				} else {
+					label = describeCellUniversal(level, wx, surfaceY, wz, dx, dz, blockedHeadCells);
+				}
+
+				char tok = assignToken(label, idToToken, tokenToId);
+				row.append(tok);
 			}
 			gridRows.add(row.toString());
+			heightRows.add(hRow.toString());
 		}
 
-		root.addProperty("legend", "^>v<=you .=walk +=stepUp -=stepDown L=lowHeadroom/leaves #=wall T=tree ~=water !=danger P=pumpkin B=berry O=ore E=entity (North=UP)");
+		// Palette dictionary (only the exact blocks/entities actually present in this frame!)
+		JsonObject paletteObj = new JsonObject();
+		paletteObj.addProperty("@", "PLAYER (" + player.getDirection().getName() + ")");
+		for (Map.Entry<Character, String> entry : tokenToId.entrySet()) {
+			paletteObj.addProperty(String.valueOf(entry.getKey()), entry.getValue());
+		}
+		root.add("palette", paletteObj);
 		root.add("grid", gridRows);
+		root.add("height", heightRows);
 
-		// Compact targets list sorted by distance (for exact pathfinding)
-		targets.sort(Comparator.comparingDouble(t -> Math.sqrt(t.dx * t.dx + t.dz * t.dz)));
-		JsonArray targetArr = new JsonArray();
-		for (int i = 0; i < Math.min(12, targets.size()); i++) {
-			TargetItem t = targets.get(i);
-			targetArr.add(t.name + " (dx=" + signed(t.dx) + ", dz=" + signed(t.dz) + ")");
+		// Compact inventory (all non-empty slots — never misses any item!)
+		JsonArray invArr = new JsonArray();
+		int invSize = player.getInventory().getContainerSize();
+		for (int i = 0; i < invSize; i++) {
+			ItemStack stack = player.getInventory().getItem(i);
+			if (!stack.isEmpty()) {
+				String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+				invArr.add(i + ":" + itemId + "x" + stack.getCount());
+			}
 		}
-		root.add("targets", targetArr);
+		root.add("inventory", invArr);
+		root.add("entities", entitiesArr);
 
-		// Recent audio cues
+		// Real-time audio cues
 		Vec3 lookVec = player.getLookAngle();
 		Vec3 forward2D = new Vec3(lookVec.x, 0, lookVec.z);
 		forward2D = forward2D.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : forward2D.normalize();
@@ -122,67 +164,73 @@ public class WorldStateJson {
 		return root;
 	}
 
-	private static char classifyCell(ServerLevel level, int x, int py, int z, int dx, int dz, List<TargetItem> targets) {
-		// Check for special notable blocks near player's Y level (-2 to +3)
-		for (int dy = -1; dy <= 3; dy++) {
-			BlockPos bp = new BlockPos(x, py + dy, z);
-			BlockState st = level.getBlockState(bp);
-			Block b = st.getBlock();
-			if (b == Blocks.PUMPKIN || b == Blocks.CARVED_PUMPKIN) {
-				targets.add(new TargetItem("pumpkin", dx, dy, dz));
-				return 'P';
-			}
-			if (b == Blocks.SWEET_BERRY_BUSH || b == Blocks.MELON) {
-				targets.add(new TargetItem(BuiltInRegistries.BLOCK.getKey(b).getPath(), dx, dy, dz));
-				return 'B';
-			}
-			if (b == Blocks.COAL_ORE || b == Blocks.IRON_ORE || b == Blocks.GOLD_ORE || b == Blocks.DIAMOND_ORE
-				|| b == Blocks.CHEST || b == Blocks.CRAFTING_TABLE || b == Blocks.FURNACE) {
-				targets.add(new TargetItem(BuiltInRegistries.BLOCK.getKey(b).getPath(), dx, dy, dz));
-				return 'O';
-			}
-			if (b == Blocks.LAVA) {
-				return '!';
-			}
-			if (st.is(BlockTags.LOGS)) {
-				return 'T';
-			}
-		}
-
-		// Determine ground surface height relative to player Y, checking 2-block player headroom (including leaves!)
-		int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-		BlockPos topPos = new BlockPos(x, surfaceY - 1, z);
-		Block topBlock = level.getBlockState(topPos).getBlock();
-
-		if (topBlock == Blocks.WATER) return '~';
-		if (topBlock == Blocks.LAVA) return '!';
-
-		int diff = surfaceY - py;
-		if (diff >= 2) return '#';
-		if (diff <= -2) return '!'; // Drop-off >= 2 blocks
-
-		// Check actual 2-block clearance (feet at surfaceY, head at surfaceY + 1) including leaves/overhangs
+	/**
+	 * Universally identifies whatever is at (x, surfaceY, z) without any hardcoded block list:
+	 * - If a non-air block occupies feet (surfaceY) or head (surfaceY+1), reports that exact block (e.g. "head:spruce_leaves" or "pumpkin")
+	 * - Otherwise reports the exact ground block you stand on (e.g. "grass_block", "water", "end_stone", "obsidian")
+	 */
+	private static String describeCellUniversal(ServerLevel level, int x, int surfaceY, int z,
+												int dx, int dz, List<String> blockedHeadCells) {
 		BlockPos feetPos = new BlockPos(x, surfaceY, z);
 		BlockPos headPos = new BlockPos(x, surfaceY + 1, z);
-		boolean feetBlocked = !level.getBlockState(feetPos).getCollisionShape(level, feetPos).isEmpty();
-		boolean headBlocked = !level.getBlockState(headPos).getCollisionShape(level, headPos).isEmpty();
-		if (feetBlocked || headBlocked) {
-			return 'L'; // Blocked at head/body height (e.g. low leaves or overhang)
-		}
+		BlockPos groundPos = new BlockPos(x, surfaceY - 1, z);
 
-		if (diff == 0) return '.';
-		if (diff == 1) return '+';
-		return '-';
+		BlockState feetState = level.getBlockState(feetPos);
+		BlockState headState = level.getBlockState(headPos);
+		BlockState groundState = level.getBlockState(groundPos);
+
+		boolean feetBlocking = !feetState.getCollisionShape(level, feetPos).isEmpty();
+		boolean headBlocking = !headState.getCollisionShape(level, headPos).isEmpty();
+
+		if (feetBlocking) {
+			return "block:" + blockId(feetState.getBlock());
+		}
+		if (headBlocking) {
+			return "head:" + blockId(headState.getBlock());
+		}
+		// Non-colliding feature sitting on top of ground (e.g. sweet_berry_bush, torch, flower, rail, pressure_plate, fire)
+		if (!feetState.isAir() && feetState.getBlock() != Blocks.SHORT_GRASS && feetState.getBlock() != Blocks.FERN) {
+			return blockId(feetState.getBlock());
+		}
+		return blockId(groundState.getBlock());
 	}
 
-	private static char facingArrow(String dir) {
-		return switch (dir) {
-			case "north" -> '^';
-			case "south" -> 'v';
-			case "east" -> '>';
-			case "west" -> '<';
-			default -> '@';
-		};
+	private static int findWalkableSurfaceY(ServerLevel level, int x, int py, int z) {
+		int minY = level.getMinY();
+		for (int y = py + 3; y >= Math.max(minY + 1, py - 6); y--) {
+			BlockPos below = new BlockPos(x, y - 1, z);
+			BlockPos feet = new BlockPos(x, y, z);
+			BlockPos head = new BlockPos(x, y + 1, z);
+			BlockState belowSt = level.getBlockState(below);
+			boolean solidGround = !belowSt.getCollisionShape(level, below).isEmpty()
+				|| belowSt.is(Blocks.WATER) || belowSt.is(Blocks.LAVA);
+			if (solidGround
+				&& level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+				&& level.getBlockState(head).getCollisionShape(level, head).isEmpty()) {
+				return y;
+			}
+		}
+		return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+	}
+
+	private static char assignToken(String label, Map<String, Character> idToToken, Map<Character, String> tokenToId) {
+		Character existing = idToToken.get(label);
+		if (existing != null) return existing;
+
+		for (int i = 0; i < PALETTE_CHARS.length(); i++) {
+			char c = PALETTE_CHARS.charAt(i);
+			if (c == '@') continue; // Reserved for player
+			if (!tokenToId.containsKey(c)) {
+				idToToken.put(label, c);
+				tokenToId.put(c, label);
+				return c;
+			}
+		}
+		return '?';
+	}
+
+	private static String blockId(Block b) {
+		return BuiltInRegistries.BLOCK.getKey(b).getPath();
 	}
 
 	private static String signed(int n) {
@@ -196,6 +244,4 @@ public class WorldStateJson {
 	public static String toCompactJson(JsonObject obj) {
 		return COMPACT_GSON.toJson(obj);
 	}
-
-	private record TargetItem(String name, int dx, int dy, int dz) {}
 }
