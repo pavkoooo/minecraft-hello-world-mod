@@ -1,3 +1,5 @@
+This is jevBot, a bot used for AI to beat the dragon.
+
 # Minecraft Hello World Mod (Fabric)
 
 A minimal Minecraft **1.21.8** Fabric mod that prints `Hello World`:
