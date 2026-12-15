@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>jevBot — Live Tactical 3D World Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #151f32;
+      --border: #2b3a55;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      background: var(--bg);
+      color: var(--text);
+      padding: 12px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.05rem; color: var(--accent); }
+    .meta { font-size: 0.8rem; color: var(--muted); }
+    .layout {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .card h2 {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    #gridMap {
+      display: grid;
+      grid-template-columns: repeat(21, 25px);
+      gap: 2px;
+      background: #070b14;
+      padding: 6px;
+      border-radius: 8px;
+      width: fit-content;
+    }
+    .cell {
+      width: 25px;
+      height: 25px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      border-radius: 3px;
+      line-height: 1;
+      border: 1px solid transparent;
+      position: relative;
+    }
+    .cell .dy { font-size: 8px; opacity: 0.9; margin-top: 1px; }
+    .c-you { background: #0284c7 !important; color: #fff !important; box-shadow: 0 0 8px #38bdf8; }
+    .c-path { outline: 2px solid #fbbf24; box-shadow: inset 0 0 6px rgba(251,191,36,0.55); }
+    .c-goal { outline: 2px solid #f43f5e; box-shadow: 0 0 8px #f43f5e; }
+    .c-crosshair { outline: 2px solid #22d3ee; box-shadow: 0 0 10px #22d3ee; z-index: 2; }
+    .drop-border { border-color: #ef4444 !important; }
+    .crosshair-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #0f172a;
+      border: 1px solid #22d3ee55;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .badge-ok { background: #064e3b; color: #4ade80; padding: 2px 6px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; }
+    .badge-far { background: #1e293b; color: #94a3b8; padding: 2px 6px; border-radius: 4px; font-size: 0.72rem; }
+    .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .bar-box { background: #0f172a; padding: 6px 8px; border-radius: 6px; border: 1px solid #22304a; font-size: 0.78rem; }
+    .bar-track { height: 6px; background: #1e293b; border-radius: 99px; margin-top: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; }
+    .gear-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.78rem; }
+    .gear-pill {
+      background: #0f172a;
+      border: 1px solid #334155;
+      padding: 3px 8px;
+      border-radius: 6px;
+      color: #fde68a;
+    }
+    .tactical {
+      background: #0f172a;
+      border-left: 3px solid var(--warn);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      margin-bottom: 8px;
+    }
+    .ent-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 7px;
+      margin-bottom: 4px;
+      background: #0f172a;
+      border: 1px solid #22304a;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .ent-item.selected { border-color: #fbbf24; background: #1c2438; }
+    .ent-tag { font-size: 0.72rem; color: var(--accent); }
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 4px;
+      font-size: 0.74rem;
+    }
+    .pal-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: #0f172a;
+      padding: 3px 5px;
+      border-radius: 4px;
+      border: 1px solid #22304a;
+    }
+    .pal-key {
+      width: 18px;
+      height: 18px;
+      border-radius: 3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    ul { list-style: none; font-size: 0.8rem; }
+    li { padding: 3px 0; border-bottom: 1px dashed #22304a; }
+    .danger { color: var(--danger); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>jevBot — Live Tactical 3D World Dashboard (North = UP)</h1>
+    <div class="meta" id="metaBar">Connecting...</div>
+  </header>
+
+  <div class="layout">
+    <div class="card">
+      <h2>
+        <span>21×21 Safe-Path Map + Elevation (Δy)</span>
+        <span style="color:#fbbf24">Yellow = Safe Path • Red Border = Drop ≥4</span>
+      </h2>
+      <div id="gridMap"></div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div class="card">
+        <h2>
+          <span>360° Crosshair / Eye Pointer</span>
+          <span style="color:#22d3ee">Cyan Box on Map = Selected Target</span>
+        </h2>
+        <div class="crosshair-card">
+          <svg id="compassSvg" width="58" height="58" viewBox="0 0 60 60" style="flex-shrink:0">
+            <circle cx="30" cy="30" r="26" fill="#070b14" stroke="#334155" stroke-width="2"/>
+            <text x="30" y="11" text-anchor="middle" fill="#94a3b8" font-size="8">N</text>
+            <text x="51" y="33" text-anchor="middle" fill="#94a3b8" font-size="8">E</text>
+            <text x="30" y="54" text-anchor="middle" fill="#94a3b8" font-size="8">S</text>
+            <text x="9" y="33" text-anchor="middle" fill="#94a3b8" font-size="8">W</text>
+            <line id="compassNeedle" x1="30" y1="30" x2="30" y2="10" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="30" cy="30" r="3" fill="#38bdf8"/>
+          </svg>
+          <div id="crosshairInfo" style="font-size:0.82rem; line-height:1.45; flex:1">Scanning crosshair...</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Player Status &amp; Gear</h2>
+        <div class="bars">
+          <div class="bar-box">
+            <div style="display:flex;justify-content:space-between"><span>Health</span><strong id="hpText">--</strong></div>
+            <div class="bar-track"><div class="bar-fill" id="hpBar" style="width:100%;background:#ef4444"></div></div>
+          </div>
+          <div class="bar-box">
+            <div style="display:flex;justify-content:space-between"><span>Hunger</span><strong id="foodText">--</strong></div>
+            <div class="bar-track"><div class="bar-fill" id="foodBar" style="width:100%;background:#f59e0b"></div></div>
+          </div>
+        </div>
+        <div class="gear-row" id="invBox"><span class="gear-pill">empty</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Entity Tracking &amp; Navigation Path (Click Target)</h2>
+        <div class="tactical" id="tacticalBox">Scanning nearby targets...</div>
+        <div id="entitiesList"></div>
+      </div>
+
+      <div class="card">
+        <h2>Hearing (Audio Cues)</h2>
+        <ul id="hearingList"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Dynamic Palette (All Blocks in Scene)</h2>
+        <div class="palette-grid" id="paletteBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedEntityIdx = 0;
+
+    function hashColor(label) {
+      if (!label) return { bg: '#1e293b', fg: '#94a3b8' };
+      if (label.startsWith('PLAYER')) return { bg: '#0284c7', fg: '#ffffff' };
+      if (label.startsWith('entity:')) return { bg: '#6b21a8', fg: '#f3e8ff' };
+      if (label.startsWith('item:')) return { bg: '#a16207', fg: '#fef08a' };
+      if (label.includes('lava')) return { bg: '#991b1b', fg: '#fecaca' };
+      if (label.includes('water')) return { bg: '#1e3a8a', fg: '#93c5fd' };
+      if (label.includes('leaves')) return { bg: '#365314', fg: '#bef264' };
+      if (label.includes('log') || label.includes('wood')) return { bg: '#14532d', fg: '#86efac' };
+      if (label.includes('grass_block') || label.includes('dirt') || label.includes('snow')) return { bg: '#1e293b', fg: '#94a3b8' };
+      if (label.includes('pumpkin')) return { bg: '#ea580c', fg: '#ffffff' };
+      let h = 0;
+      for (let i = 0; i < label.length; i++) h = (h * 31 + label.charCodeAt(i)) % 360;
+      return { bg: `hsl(${h}, 45%, 26%)`, fg: `hsl(${h}, 85%, 85%)` };
+    }
+
+    function parseEntity(str) {
+      const m = str.match(/^(.+?)\s+\(([+-]?\d+),([+-]?\d+),([+-]?\d+)\)(?:\s+hp=(\d+))?$/);
+      if (!m) return null;
+      const dx = parseInt(m[2], 10), dy = parseInt(m[3], 10), dz = parseInt(m[4], 10);
+      const dist = Math.round(Math.sqrt(dx * dx + dy * dy + dz * dz) * 10) / 10;
+      return { raw: str, name: m[1], dx, dy, dz, hp: m[5] ? parseInt(m[5], 10) : null, dist };
+    }
+
+    function compassDir(dx, dz) {
+      const ns = dz < -1 ? 'north' : (dz > 1 ? 'south' : '');
+      const ew = dx > 1 ? 'east' : (dx < -1 ? 'west' : '');
+      return (ns && ew) ? `${ns}-${ew}` : (ns || ew || 'here');
+    }
+
+    // Simple A* pathfinder on the 21x21 grid avoiding blocked cells, water, lava, and steep drops/cliffs
+    function findSafePath(grid, heights, palette, goalR, goalC) {
+      const R = grid.length, C = grid[0].length;
+      const startR = 10, startC = 10;
+      const key = (r, c) => `${r},${c}`;
+      const open = [{ r: startR, c: startC, g: 0, f: Math.abs(goalR - startR) + Math.abs(goalC - startC) }];
+      const cameFrom = new Map();
+      const gScore = new Map([[key(startR, startC), 0]]);
+
+      const dirs = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+      let bestNode = { r: startR, c: startC, h: Infinity };
+
+      while (open.length > 0) {
+        open.sort((a, b) => a.f - b.f);
+        const cur = open.shift();
+        const curH = Math.abs(goalR - cur.r) + Math.abs(goalC - cur.c);
+        if (curH < bestNode.h) bestNode = { r: cur.r, c: cur.c, h: curH };
+        if (cur.r === goalR && cur.c === goalC) break;
+
+        const curElev = heights[cur.r][cur.c];
+        for (const [dr, dc] of dirs) {
+          const nr = cur.r + dr, nc = cur.c + dc;
+          if (nr < 0 || nr >= R || nc < 0 || nc >= C) continue;
+          const label = palette[grid[nr][nc]] || '';
+          if (label.startsWith('block:') || label.startsWith('head:') || label.includes('lava')) continue;
+          const nextElev = heights[nr][nc];
+          if (nextElev - curElev > 1 || nextElev - curElev < -3) continue; // Cannot jump >1 up or safely drop >3 down
+
+          const stepCost = (dr !== 0 && dc !== 0 ? 1.4 : 1.0) + (label.includes('water') ? 4.0 : 0);
+          const tentG = (gScore.get(key(cur.r, cur.c)) ?? Infinity) + stepCost;
+          if (tentG < (gScore.get(key(nr, nc)) ?? Infinity)) {
+            cameFrom.set(key(nr, nc), cur);
+            gScore.set(key(nr, nc), tentG);
+            open.push({ r: nr, c: nc, g: tentG, f: tentG + Math.abs(goalR - nr) + Math.abs(goalC - nc) });
+          }
+        }
+      }
+
+      const path = new Set();
+      let curr = bestNode;
+      while (curr && !(curr.r === startR && curr.c === startC)) {
+        path.add(key(curr.r, curr.c));
+        curr = cameFrom.get(key(curr.r, curr.c));
+      }
+      return path;
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch('/world_state.json?t=' + Date.now());
+        if (!res.ok) return;
+        const d = await res.json();
+
+        document.getElementById('metaBar').textContent =
+          `Tick ${d.tick} | ${d.dimension}/${d.biome} | Pos (${d.pos}) | Facing ${d.facing} (${d.yaw},${d.pitch})`;
+
+        // Health & Hunger bars
+        const [hp, maxHp] = (d.health || '20/20').split('/').map(Number);
+        const [food, maxFood] = (d.hunger || '20/20').split('/').map(Number);
+        document.getElementById('hpText').textContent = d.health || '--';
+        document.getElementById('hpBar').style.width = `${Math.min(100, (hp / (maxHp || 20)) * 100)}%`;
+        document.getElementById('foodText').textContent = d.hunger || '--';
+        document.getElementById('foodBar').style.width = `${Math.min(100, (food / (maxFood || 20)) * 100)}%`;
+
+        // Gear / Inventory
+        const inv = d.inventory || [];
+        document.getElementById('invBox').innerHTML = inv.length
+          ? inv.map(item => `<span class="gear-pill">${item}</span>`).join('')
+          : '<span class="gear-pill" style="color:#94a3b8">empty hands</span>';
+
+        // Entities & Selected Target
+        const parsedEntities = (d.entities || []).map(parseEntity).filter(Boolean);
+        if (selectedEntityIdx >= parsedEntities.length) selectedEntityIdx = 0;
+        const activeTarget = parsedEntities[selectedEntityIdx] || null;
+
+        document.getElementById('entitiesList').innerHTML = parsedEntities.length
+          ? parsedEntities.map((e, idx) => `
+              <div class="ent-item ${idx === selectedEntityIdx ? 'selected' : ''}" onclick="selectedEntityIdx=${idx};refresh()">
+                <span><strong>${e.name}</strong> ${e.hp !== null ? `(HP ${e.hp})` : ''}</span>
+                <span class="ent-tag">${e.dist}m ${compassDir(e.dx, e.dz)} (${e.dx},${e.dy},${e.dz})</span>
+              </div>
+            `).join('')
+          : '<div style="font-size:0.8rem;color:#94a3b8">No entities within 24m</div>';
+
+        const palette = d.palette || {};
+        const heights = Array.isArray(d.height) ? d.height.map(r => r.split(',').map(Number)) : [];
+
+        // Compute safe A* path to active target (clamped to 21x21 map border if further than 10m)
+        let pathSet = new Set();
+        let goalKey = '';
+        if (activeTarget && Array.isArray(d.grid) && heights.length === d.grid.length) {
+          const clamp = v => Math.max(-10, Math.min(10, v));
+          const goalR = 10 + clamp(activeTarget.dz);
+          const goalC = 10 + clamp(activeTarget.dx);
+          goalKey = `${goalR},${goalC}`;
+          pathSet = findSafePath(d.grid, heights, palette, goalR, goalC);
+          const inBounds = Math.abs(activeTarget.dx) <= 10 && Math.abs(activeTarget.dz) <= 10;
+          document.getElementById('tacticalBox').innerHTML =
+            `<strong>Target:</strong> ${activeTarget.name} — <strong>${activeTarget.dist}m ${compassDir(activeTarget.dx, activeTarget.dz)}</strong> (Δy=${activeTarget.dy})<br/>` +
+            `<strong>Safe Route:</strong> ${pathSet.size > 0 ? `Yellow path plotted (${pathSet.size} steps${inBounds ? '' : ' toward map edge'}), avoiding water, low leaves &amp; steep drops.` : 'Direct path blocked—look for an alternate route.'}`;
+        } else {
+          document.getElementById('tacticalBox').textContent = 'No entity target in range (24m).';
+        }
+
+        // 360-degree Crosshair & Eye Pointer
+        const chData = d.crosshair || {};
+        let crosshairKey = '';
+        if (chData.compassDeg !== undefined) {
+          const rad = (chData.compassDeg - 90) * Math.PI / 180;
+          const nx = 30 + Math.cos(rad) * 18;
+          const ny = 30 + Math.sin(rad) * 18;
+          const needle = document.getElementById('compassNeedle');
+          if (needle) { needle.setAttribute('x2', nx.toFixed(1)); needle.setAttribute('y2', ny.toFixed(1)); }
+
+          const reachBadge = chData.inReach
+            ? '<span class="badge-ok">IN REACH ✓</span>'
+            : '<span class="badge-far">OUT OF REACH</span>';
+          const pitchLabel = chData.pitchDeg <= -35 ? 'LOOKING UP' : (chData.pitchDeg >= 35 ? 'LOOKING DOWN' : 'LEVEL');
+          const targetLine = chData.targetType === 'sky'
+            ? '<strong>SKY / OPEN AIR</strong>'
+            : `<strong>${(chData.targetType || '').toUpperCase()}: ${chData.targetId}</strong> (${chData.distance}m${chData.face ? ', ' + chData.face + ' face' : ''}${chData.hp ? ', HP ' + chData.hp : ''})`;
+          document.getElementById('crosshairInfo').innerHTML =
+            `${targetLine} ${reachBadge}<br/>` +
+            `<span style="color:#94a3b8">Compass: ${chData.compassDeg}° | Pitch: ${chData.pitchDeg}° (${pitchLabel}) | Vec: (${chData.lookDx}, ${chData.lookDy}, ${chData.lookDz})</span>`;
+
+          if (chData.dx !== undefined && chData.dz !== undefined && Math.abs(chData.dx) <= 10 && Math.abs(chData.dz) <= 10) {
+            crosshairKey = `${10 + chData.dz},${10 + chData.dx}`;
+          }
+        }
+
+        // Render 21x21 Map
+        const gridEl = document.getElementById('gridMap');
+        if (Array.isArray(d.grid) && heights.length === d.grid.length) {
+          let html = '';
+          for (let r = 0; r < d.grid.length; r++) {
+            const row = d.grid[r];
+            for (let c = 0; c < row.length; c++) {
+              const ch = row[c];
+              const dy = heights[r][c] || 0;
+              const label = palette[ch] || ch;
+              const col = hashColor(label);
+              const k = `${r},${c}`;
+              const extra = (ch === '@' ? ' c-you' : '')
+                + (dy <= -4 ? ' drop-border' : '')
+                + (pathSet.has(k) ? ' c-path' : '')
+                + (k === goalKey ? ' c-goal' : '')
+                + (k === crosshairKey ? ' c-crosshair' : '');
+              const dyText = dy === 0 ? '' : (dy > 0 ? `+${dy}` : `${dy}`);
+              const sub = dyText ? `<span class="dy">${dyText}</span>` : '';
+              html += `<div class="cell${extra}" style="background:${col.bg};color:${col.fg}" title="${label} (dy=${dy})">${ch}${sub}</div>`;
+            }
+          }
+          gridEl.innerHTML = html;
+        }
+
+        // Palette & Hearing
+        document.getElementById('paletteBox').innerHTML = Object.entries(palette).map(([k, v]) => {
+          const c = hashColor(v);
+          return `<div class="pal-item"><span class="pal-key" style="background:${c.bg};color:${c.fg}">${k}</span><span>${v}</span></div>`;
+        }).join('');
+
+        document.getElementById('hearingList').innerHTML =
+          (d.hearing || ['quiet'])
+            .map(h => `<li class="${h.startsWith('DANGER:') ? 'danger' : ''}">${h}</li>`).join('');
+      } catch (e) {}
+    }
+
+    refresh();
+    setInterval(refresh, 250);
+  </script>
+</body>
+</html>
