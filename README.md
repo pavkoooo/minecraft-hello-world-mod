@@ -1,9 +1,39 @@
-# Example Mod
+# Minecraft Hello World Mod (Fabric)
 
-## Setup
+A minimal Minecraft **1.21.8** Fabric mod that prints `Hello World`:
+- Logs `Hello World` to the console/log file when Minecraft initializes.
+- Sends `Hello World` in chat when a player joins a world.
 
-For setup instructions, please see the [Fabric Documentation page](https://docs.fabricmc.net/develop/getting-started/creating-a-project#setting-up) related to the IDE that you are using.
+## Requirements
+
+- **Minecraft:** 1.21.8
+- **Java:** 21 or newer
+- **Fabric Loader:** `>= 0.19.5`
+- **Fabric API:** `0.136.1+1.21.8` (or compatible 1.21.8 version)
+
+## Project Structure
+
+- `src/main/java/com/example/HelloWorldMod.java` — Main mod entrypoint (`onInitialize` + player join chat event)
+- `src/main/resources/fabric.mod.json` — Mod metadata and Fabric dependencies
+- `gradle.properties` / `build.gradle` — Minecraft, Fabric Loader, Fabric API, and Loom configuration
+
+## Building from Source
+
+```bash
+./gradlew build
+```
+
+The compiled mod JAR is generated in `build/libs/` (use `helloworld-1.0.0.jar`, not the `-sources.jar`).
+
+## Installation
+
+1. Install **Fabric Loader 0.19.5+** for Minecraft **1.21.8**.
+2. Place **Fabric API** (`fabric-api-0.136.1+1.21.8.jar`) and `helloworld-1.0.0.jar` into your Minecraft `mods` folder:
+   - **macOS:** `~/Library/Application Support/minecraft/mods`
+   - **Windows:** `%APPDATA%\.minecraft\mods`
+   - **Linux:** `~/.minecraft/mods`
+3. Launch Minecraft with your Fabric 1.21.8 profile.
 
 ## License
 
-This template is available under the CC0 license. Feel free to learn from it and incorporate it in your own projects.
+CC0-1.0 — see [LICENSE](LICENSE).
