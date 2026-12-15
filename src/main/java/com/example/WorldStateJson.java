@@ -94,6 +94,18 @@ public class WorldStateJson {
 		surroundings.add("behind", toJsonArray(sectorItems.get("behind")));
 		root.add("surroundings", surroundings);
 
+		// 6. Real-time Audio Perception (recent sounds with direction, distance, and danger alerts)
+		List<String> heard = SoundTracker.getRecentDescriptions(
+			player.getX(), player.getY(), player.getZ(), forward2D, right2D
+		);
+		JsonArray hearingArr = new JsonArray();
+		if (heard.isEmpty()) {
+			hearingArr.add("quiet");
+		} else {
+			for (String h : heard) hearingArr.add(h);
+		}
+		root.add("hearing", hearingArr);
+
 		return root;
 	}
 

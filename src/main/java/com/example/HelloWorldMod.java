@@ -49,7 +49,8 @@ public class HelloWorldMod implements ModInitializer {
 		String signature = state.get("status").toString()
 			+ "|" + state.get("movement").toString()
 			+ "|" + state.get("worldView").toString()
-			+ "|" + state.get("surroundings").toString();
+			+ "|" + state.get("surroundings").toString()
+			+ "|" + state.get("hearing").toString();
 
 		if (!force && signature.equals(lastStateSignature)) {
 			return;

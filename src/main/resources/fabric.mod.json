@@ -12,6 +12,9 @@
 	"entrypoints": {
 		"main": [
 			"com.example.HelloWorldMod"
+		],
+		"client": [
+			"com.example.HelloWorldClientMod"
 		]
 	},
 	"depends": {
