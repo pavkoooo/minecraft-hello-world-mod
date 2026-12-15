@@ -47,8 +47,7 @@ public class HelloWorldMod implements ModInitializer {
 	private void dumpIfChanged(ServerPlayer player, boolean force) {
 		JsonObject state = WorldStateJson.collect(player, tickCounter);
 		String signature = state.get("pos").toString()
-			+ "|" + state.get("yaw").toString()
-			+ "|" + state.get("pitch").toString()
+			+ "|" + state.get("crosshair").toString()
 			+ "|" + state.get("grid").toString()
 			+ "|" + state.get("hearing").toString();
 
