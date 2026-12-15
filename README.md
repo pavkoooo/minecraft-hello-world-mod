@@ -1,13 +1,6 @@
 This is **jevBot**, a project whose final purpose is to make AI beat the Ender Dragon in Minecraft.
 
-## Current Progress
-
-- [x] Set up Fabric mod project for Minecraft 1.21.8 (Fabric Loader 0.19.5, Fabric API 0.136.1+1.21.8)
-- [x] Implement initial Hello World mod (startup log + player join chat message)
-- [x] Build verified mod JAR (`helloworld-1.0.0.jar`)
-- [x] Publish repository to GitHub
-- [ ] Add AI bot control & game state observation
-- [ ] Beat the Ender Dragon autonomously
+# Progress
 
 # Minecraft Hello World Mod (Fabric)
 
