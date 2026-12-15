@@ -1,0 +1,23 @@
+{
+	"schemaVersion": 1,
+	"id": "helloworld",
+	"version": "${version}",
+	"name": "Hello World Mod",
+	"description": "A simple Fabric mod that prints Hello World.",
+	"authors": [
+		"You"
+	],
+	"license": "CC0-1.0",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.example.HelloWorldMod"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~1.21.8",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
