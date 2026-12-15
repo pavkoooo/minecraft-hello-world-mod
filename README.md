@@ -1,4 +1,4 @@
-This is jevBot, a bot to demonstrate how AI can beat the dragon.
+This is **jevBot**, a project whose final purpose is to make AI beat the Ender Dragon in Minecraft.
 
 # Minecraft Hello World Mod (Fabric)
 
