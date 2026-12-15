@@ -1,4 +1,4 @@
-This is jevBot, a bot used for AI to beat the dragon.
+This is jevBot, a bot to demonstrate how AI can beat the dragon.
 
 # Minecraft Hello World Mod (Fabric)
 
