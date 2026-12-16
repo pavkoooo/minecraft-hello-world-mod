@@ -95,6 +95,19 @@
     }
     .badge-ok { background: #064e3b; color: #4ade80; padding: 2px 6px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; }
     .badge-far { background: #1e293b; color: #94a3b8; padding: 2px 6px; border-radius: 4px; font-size: 0.72rem; }
+    .ctrl-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ctrl-btn {
+      background: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .ctrl-btn:hover { border-color: #38bdf8; color: #38bdf8; }
+    .ctrl-btn.stop { border-color: #ef4444; color: #f87171; }
     .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
     .bar-box { background: #0f172a; padding: 6px 8px; border-radius: 6px; border: 1px solid #22304a; font-size: 0.78rem; }
     .bar-track { height: 6px; background: #1e293b; border-radius: 99px; margin-top: 4px; overflow: hidden; }
@@ -196,6 +209,25 @@
       </div>
 
       <div class="card">
+        <h2>
+          <span>Bot Action Controls (Port 8766)</span>
+          <span id="actionStatus" style="color:#4ade80">ready</span>
+        </h2>
+        <div class="ctrl-row">
+          <button class="ctrl-btn" onclick="sendAct({action:'move',dir:'forward',ticks:15})">↑ Forward</button>
+          <button class="ctrl-btn" onclick="sendAct({action:'move',dir:'back',ticks:15})">↓ Back</button>
+          <button class="ctrl-btn" onclick="sendAct({action:'move',dir:'left',ticks:15})">← Strafe L</button>
+          <button class="ctrl-btn" onclick="sendAct({action:'move',dir:'right',ticks:15})">→ Strafe R</button>
+          <button class="ctrl-btn" onclick="sendAct({action:'move',dir:'forward',ticks:12,jump:true})">⤴ Jump Fwd</button>
+          <button class="ctrl-btn" onclick="sendAct({action:'look',dyaw:-45})">↺ Turn L</button>
+          <button class="ctrl-btn" onclick="sendAct({action:'look',dyaw:45})">↻ Turn R</button>
+          <button class="ctrl-btn" onclick="sendAct({action:'attack',ticks:8})">⚔ Attack</button>
+          <button class="ctrl-btn" onclick="sendAct({action:'use',ticks:8})">✋ Use</button>
+          <button class="ctrl-btn stop" onclick="sendAct({action:'stop'})">■ Stop</button>
+        </div>
+      </div>
+
+      <div class="card">
         <h2>Player Status &amp; Gear</h2>
         <div class="bars">
           <div class="bar-box">
@@ -230,6 +262,21 @@
 
   <script>
     let selectedEntityIdx = 0;
+
+    async function sendAct(payload) {
+      const el = document.getElementById('actionStatus');
+      try {
+        const res = await fetch('http://127.0.0.1:8766/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const j = await res.json();
+        if (el) el.textContent = j.ok ? `sent: ${j.queued}` : (j.error || 'err');
+      } catch (e) {
+        if (el) el.textContent = 'mod offline';
+      }
+    }
 
     function hashColor(label) {
       if (!label) return { bg: '#1e293b', fg: '#94a3b8' };

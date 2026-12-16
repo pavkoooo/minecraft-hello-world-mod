@@ -2,6 +2,7 @@ package com.example;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEventListener;
 import net.minecraft.client.sounds.WeighedSoundEvents;
@@ -21,7 +22,10 @@ public class HelloWorldClientMod implements ClientModInitializer {
 					);
 				}
 			});
-			HelloWorldMod.LOGGER.info("Audio perception (SoundTracker) initialized.");
+			BotController.startServer();
+			HelloWorldMod.LOGGER.info("Audio perception (SoundTracker) & BotController initialized.");
 		});
+
+		ClientTickEvents.END_CLIENT_TICK.register(BotController::onClientTick);
 	}
 }
