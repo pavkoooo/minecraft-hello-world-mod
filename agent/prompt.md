@@ -35,10 +35,11 @@ You can combine movement keys simultaneously (e.g. `["W","D","SPACE"]`, `["W","A
 ### Fields
 - `keys`: array of keys to hold simultaneously: `"W"`, `"A"`, `"S"`, `"D"`, `"WD"`, `"WA"`, `"SA"`, `"SD"`, `"SPACE"` (jump), `"CTRL"` (sprint), `"SHIFT"` (sneak). Use `[]` to stand still.
 - `yaw` / `pitch` (absolute degrees) OR `dyaw` / `dpitch` (relative turn degrees): aim crosshair toward your target.
-- `attack`: `true` to swing/attack/mine the crosshair target (when `crosshair.inReach` is `true`).
+- `attack`: `true` to swing/attack/mine the crosshair target (when `crosshair.inReach` is `true`). Use `ticks: 50`–`80` when breaking logs or stone!
 - `use`: `true` to right-click/interact/eat.
+- `craft`: optional item name to craft using ingredients in your inventory (e.g. `"planks"`, `"stick"`, `"wooden_pickaxe"`, `"stone_pickaxe"`, `"wooden_sword"`, `"stone_sword"`, `"furnace"`, `"torch"`).
 - `slot`: optional hotbar slot `0..8`.
-- `ticks`: duration in game ticks (`20` ticks = 1 second, keep between `5` and `25`).
+- `ticks`: duration in game ticks (`20` ticks = 1 second; `10`–`25` for walking, `50`–`80` for mining logs/stone/ore).
 - `reason`: brief note explaining why you chose this action.
 
 Return ONLY valid JSON.

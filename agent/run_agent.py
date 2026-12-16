@@ -39,12 +39,16 @@ def post_action(action: dict) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def step(provider: str, goal: str, custom_cmd: str | None, dry_run: bool) -> None:
+def step(provider: str, goal: str, custom_cmd: str | None, dry_run: bool, history: list[dict]) -> None:
     system_prompt = PROMPT_FILE.read_text(encoding="utf-8")
     state_text = STATE_FILE.read_text(encoding="utf-8")
+    state_obj = json.loads(state_text)
+
+    history_block = json.dumps(history[-5:], indent=2) if history else "[]"
     full_prompt = (
         f"{system_prompt}\n\n"
         f"## Current Goal\n{goal}\n\n"
+        f"## Recent Action History (last 5 steps — if pos/target didn't change, DO NOT repeat the same action!)\n{history_block}\n\n"
         f"## Current World State (world_state.json)\n{state_text}\n\n"
         f"Respond with ONLY the next action JSON object."
     )
@@ -53,9 +57,24 @@ def step(provider: str, goal: str, custom_cmd: str | None, dry_run: bool) -> Non
     action = extract_json(raw_output)
     print(f"[{provider}] -> {json.dumps(action)}")
 
+    outcome = "dry_run"
     if not dry_run:
         res = post_action(action)
         print(f"[minecraft] <- {json.dumps(res)}")
+        ticks = int(action.get("ticks", 12))
+        time.sleep(max(0.6, ticks / 20.0 + 0.3))
+        new_state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        tick_delta = new_state.get("tick", 0) - state_obj.get("tick", 0)
+        outcome = (
+            f"tick+{tick_delta}, pos:{state_obj.get('pos')}->{new_state.get('pos')}, "
+            f"hp:{state_obj.get('health')}->{new_state.get('health')}, "
+            f"target:{state_obj.get('crosshair',{}).get('targetId')}->{new_state.get('crosshair',{}).get('targetId')}"
+        )
+        if tick_delta == 0:
+            outcome += " [WARNING: GAME TICK FROZEN/PAUSED]"
+        print(f"[outcome] {outcome}")
+
+    history.append({"action": action, "outcome": outcome})
 
 
 def main():
@@ -69,10 +88,11 @@ def main():
     args = parser.parse_args()
 
     i = 0
+    history: list[dict] = []
     while args.steps == 0 or i < args.steps:
         i += 1
         try:
-            step(args.provider, args.goal, args.cmd, args.dry_run)
+            step(args.provider, args.goal, args.cmd, args.dry_run, history)
         except Exception as e:
             print(f"[error] step {i}: {e}")
         if args.steps == 0 or i < args.steps:

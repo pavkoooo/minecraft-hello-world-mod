@@ -35,6 +35,9 @@ public class HelloWorldMod implements ModInitializer {
 
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			tickCounter++;
+			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+				CraftHelper.processQueue(player);
+			}
 			if (tickCounter % CHECK_INTERVAL_TICKS != 0) {
 				return;
 			}

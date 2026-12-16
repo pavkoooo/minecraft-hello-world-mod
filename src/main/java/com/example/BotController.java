@@ -69,8 +69,8 @@ public class BotController {
 		String raw = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
 		try {
 			JsonObject cmd = GSON.fromJson(raw, JsonObject.class);
-			if (cmd == null || (!cmd.has("action") && !cmd.has("keys") && !cmd.has("dyaw") && !cmd.has("yaw"))) {
-				sendJson(ex, 400, "{\"error\":\"Missing action or keys/look fields\"}");
+			if (cmd == null || (!cmd.has("action") && !cmd.has("keys") && !cmd.has("dyaw") && !cmd.has("yaw") && !cmd.has("craft"))) {
+				sendJson(ex, 400, "{\"error\":\"Missing action, craft, or keys/look fields\"}");
 				return;
 			}
 			QUEUE.add(cmd);
@@ -150,12 +150,15 @@ public class BotController {
 				}
 				moveTicksLeft = ticks;
 			}
+			if (cmd.has("craft") && !cmd.get("craft").isJsonNull()) {
+				CraftHelper.enqueue(cmd.get("craft").getAsString());
+			}
 			if (cmd.has("attack") && cmd.get("attack").getAsBoolean()) {
 				player.swing(InteractionHand.MAIN_HAND);
-				attackTicksLeft = Math.min(ticks, 20);
+				attackTicksLeft = Math.min(ticks, 120);
 			}
 			if (cmd.has("use") && cmd.get("use").getAsBoolean()) {
-				useTicksLeft = Math.min(ticks, 20);
+				useTicksLeft = Math.min(ticks, 60);
 			}
 			lastActionStatus = "combo(" + ticks + "t)";
 			return;
