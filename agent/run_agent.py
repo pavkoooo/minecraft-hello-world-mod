@@ -60,7 +60,7 @@ def step(provider: str, goal: str, custom_cmd: str | None, dry_run: bool) -> Non
 
 def main():
     parser = argparse.ArgumentParser(description="Standalone jevBot LLM Agent")
-    parser.add_argument("--provider", default="codex", choices=["gemini", "claude", "codex", "cmd", "mock"])
+    parser.add_argument("--provider", default="agy", choices=["agy", "gemini", "claude", "codex", "cmd", "mock"])
     parser.add_argument("--cmd", default=None, help="Custom CLI command when --provider cmd")
     parser.add_argument("--goal", default="Explore safely, gather wood/food, and avoid danger.")
     parser.add_argument("--steps", type=int, default=1, help="Number of loop steps (0 = infinite)")

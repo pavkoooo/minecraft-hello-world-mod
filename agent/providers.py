@@ -22,7 +22,9 @@ def call_provider(provider: str, full_prompt: str, custom_cmd: str | None = None
             "reason": "mock test step"
         })
 
-    if p == "gemini":
+    if p == "agy":
+        cmd = ["agy", "-p", full_prompt, "--effort", "low", "--disable-slash-commands"]
+    elif p == "gemini":
         cmd = ["gemini", "-p", full_prompt]
     elif p == "claude":
         cmd = ["claude", "-p", full_prompt]
@@ -31,7 +33,7 @@ def call_provider(provider: str, full_prompt: str, custom_cmd: str | None = None
     elif p == "cmd" and custom_cmd:
         cmd = shlex.split(custom_cmd) + [full_prompt]
     else:
-        raise ValueError(f"Unknown provider '{provider}'. Use: gemini, claude, codex, cmd, or mock.")
+        raise ValueError(f"Unknown provider '{provider}'. Use: agy, gemini, claude, codex, cmd, or mock.")
 
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
     if proc.returncode != 0:
