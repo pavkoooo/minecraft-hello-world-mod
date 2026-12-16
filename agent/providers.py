@@ -35,7 +35,7 @@ def call_provider(provider: str, full_prompt: str, custom_cmd: str | None = None
     else:
         raise ValueError(f"Unknown provider '{provider}'. Use: agy, gemini, claude, codex, cmd, or mock.")
 
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90)
     if proc.returncode != 0:
         raise RuntimeError(f"Provider '{provider}' failed ({proc.returncode}): {proc.stderr.strip()}")
     return proc.stdout.strip()
