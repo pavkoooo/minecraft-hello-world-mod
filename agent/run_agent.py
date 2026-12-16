@@ -15,7 +15,20 @@ from providers import call_provider
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PROMPT_FILE = ROOT / "agent" / "prompt.md"
 STATE_FILE = ROOT / "run" / "world_state.json"
+TRACE_FILE = ROOT / "run" / "llm_trace.json"
 ACTION_URL = "http://127.0.0.1:8766/action"
+
+
+def append_trace(entry: dict) -> None:
+    traces = []
+    if TRACE_FILE.exists():
+        try:
+            traces = json.loads(TRACE_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            traces = []
+    traces.append(entry)
+    traces = traces[-30:]  # Keep latest 30 LLM turns
+    TRACE_FILE.write_text(json.dumps(traces, indent=2), encoding="utf-8")
 
 
 def extract_json(text: str) -> dict:
@@ -75,6 +88,16 @@ def step(provider: str, goal: str, custom_cmd: str | None, dry_run: bool, histor
         print(f"[outcome] {outcome}")
 
     history.append({"action": action, "outcome": outcome})
+    append_trace({
+        "step": len(history),
+        "timestamp": time.strftime("%H:%M:%S"),
+        "provider": provider,
+        "goal": goal,
+        "promptSent": full_prompt,
+        "rawResponse": raw_output,
+        "parsedAction": action,
+        "outcome": outcome,
+    })
 
 
 def main():

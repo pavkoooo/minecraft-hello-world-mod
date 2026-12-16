@@ -171,6 +171,39 @@
     ul { list-style: none; font-size: 0.8rem; }
     li { padding: 3px 0; border-bottom: 1px dashed #22304a; }
     .danger { color: var(--danger); font-weight: 700; }
+    .trace-card { margin-top: 12px; }
+    .trace-item {
+      background: #0f172a;
+      border: 1px solid #22304a;
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      font-size: 0.78rem;
+    }
+    .trace-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .trace-outcome { color: #4ade80; margin-bottom: 4px; }
+    details { margin-top: 4px; }
+    summary { cursor: pointer; color: #94a3b8; font-weight: 600; }
+    pre.trace-pre {
+      background: #020617;
+      border: 1px solid #1e293b;
+      border-radius: 5px;
+      padding: 8px;
+      margin-top: 4px;
+      max-height: 240px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.74rem;
+      color: #cbd5e1;
+    }
   </style>
 </head>
 <body>
@@ -258,6 +291,14 @@
         <div class="palette-grid" id="paletteBox"></div>
       </div>
     </div>
+  </div>
+
+  <div class="card trace-card">
+    <h2>
+      <span>LLM Context &amp; Response Trace (llm_trace.json — newest first)</span>
+      <span id="traceCount" style="color:#94a3b8">0 turns</span>
+    </h2>
+    <div id="traceList" style="font-size:0.8rem;color:#94a3b8">Waiting for LLM turns...</div>
   </div>
 
   <script>
@@ -475,8 +516,44 @@
       } catch (e) {}
     }
 
+    function escHtml(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    let lastTraceHash = '';
+    async function refreshTrace() {
+      try {
+        const res = await fetch('/llm_trace.json?t=' + Date.now());
+        if (!res.ok) return;
+        const txt = await res.text();
+        if (txt === lastTraceHash) return;
+        lastTraceHash = txt;
+        const list = JSON.parse(txt);
+        document.getElementById('traceCount').textContent = `${list.length} turns`;
+        document.getElementById('traceList').innerHTML = list.slice().reverse().map(t => `
+          <div class="trace-item">
+            <div class="trace-head">
+              <span>Step #${t.step} • ${escHtml(t.provider)} • ${escHtml(t.timestamp)}</span>
+              <span style="color:#fbbf24">${escHtml(JSON.stringify(t.parsedAction || {}))}</span>
+            </div>
+            <div class="trace-outcome">Outcome: ${escHtml(t.outcome)}</div>
+            <details>
+              <summary>Original Context / Prompt Sent to LLM (${(t.promptSent || '').length} chars)</summary>
+              <pre class="trace-pre">${escHtml(t.promptSent)}</pre>
+            </details>
+            <details>
+              <summary>Raw LLM Response</summary>
+              <pre class="trace-pre">${escHtml(t.rawResponse)}</pre>
+            </details>
+          </div>
+        `).join('') || 'No LLM turns recorded yet.';
+      } catch (e) {}
+    }
+
     refresh();
+    refreshTrace();
     setInterval(refresh, 250);
+    setInterval(refreshTrace, 1000);
   </script>
 </body>
 </html>
