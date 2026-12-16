@@ -7,6 +7,9 @@ import com.sun.net.httpserver.HttpServer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -110,14 +113,36 @@ public class BotController {
 		if (attackTicksLeft > 0) {
 			attackTicksLeft--;
 			client.options.keyAttack.setDown(true);
+			// Directly invoke gameMode so block mining & mob attacks work even when Minecraft window is unfocused!
+			if (client.gameMode != null && client.hitResult != null) {
+				if (client.hitResult.getType() == HitResult.Type.BLOCK && client.hitResult instanceof BlockHitResult bhr) {
+					client.gameMode.continueDestroyBlock(bhr.getBlockPos(), bhr.getDirection());
+					player.swing(InteractionHand.MAIN_HAND);
+				} else if (client.hitResult.getType() == HitResult.Type.ENTITY && client.hitResult instanceof EntityHitResult ehr) {
+					if (attackTicksLeft % 10 == 0) {
+						client.gameMode.attack(player, ehr.getEntity());
+						player.swing(InteractionHand.MAIN_HAND);
+					}
+				}
+			}
 			if (attackTicksLeft == 0) {
 				client.options.keyAttack.setDown(false);
+				if (client.gameMode != null) {
+					client.gameMode.stopDestroyBlock();
+				}
 			}
 		}
 
 		if (useTicksLeft > 0) {
 			useTicksLeft--;
 			client.options.keyUse.setDown(true);
+			if (client.gameMode != null && useTicksLeft % 5 == 0) {
+				if (client.hitResult != null && client.hitResult.getType() == HitResult.Type.BLOCK && client.hitResult instanceof BlockHitResult bhr) {
+					client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, bhr);
+				} else {
+					client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+				}
+			}
 			if (useTicksLeft == 0) {
 				client.options.keyUse.setDown(false);
 			}
