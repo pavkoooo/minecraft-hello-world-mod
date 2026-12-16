@@ -38,3 +38,14 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+# python & secrets
+
+__pycache__/
+*.pyc
+.env
+.env.*
+*.key
+*.pem
+*secret*
+*credential*

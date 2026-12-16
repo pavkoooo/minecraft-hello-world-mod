@@ -10,7 +10,7 @@ import sys
 import urllib.request
 import urllib.error
 
-STATE_FILE = pathlib.Path("/Users/jilizhe/ai/jevBot/hello-world-mod/run/world_state.json")
+STATE_FILE = pathlib.Path(__file__).resolve().parent.parent / "run" / "world_state.json"
 ACTION_URL = "http://127.0.0.1:8766/action"
 
 

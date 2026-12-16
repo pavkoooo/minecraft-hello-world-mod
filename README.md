@@ -8,9 +8,13 @@ This is **jevBot**, a project whose final purpose is to make AI beat the Ender D
 - [x] **Real-Time Audio Perception:** Client sound listener capturing nearby sounds with direction, distance, and `DANGER:` alerts (skeletons, creepers, zombies, lava, Ender Dragon, etc.).
 - [x] **Live Tactical HTML5 Dashboard:** Real-time browser radar (`dashboard/dashboard.html`) with color-coded 3D grid, A* safe-path overlay, 360° compass dial, entity tracking, and player status/gear.
 
+### Milestone 2 & 3: AI Action Control & Autonomous Interaction — Completed
+- [x] **Unified Action Map (`BotController.java`):** HTTP API (`127.0.0.1:8766/action`) supporting simultaneous human-like key combos (`W/A/S/D/SPACE/CTRL/SHIFT`), 360° crosshair aiming (`yaw/pitch` & `dyaw/dpitch`), unfocused block mining & combat (`client.gameMode`), hotbar switching, and crafting (`CraftHelper.java`).
+- [x] **Standalone Pluggable LLM Agent (`agent/`):** Decoupled loop (`world_state.json` → editable `prompt.md` + 5-step action-outcome memory → pluggable CLI provider in `providers.py`: `agy`, `codex`, `gemini`, `claude`, custom `--cmd`, or `mock`).
+- [x] **Zero-Death Survival & Live Autonomous Test:** Enforced **Priority #1: NEVER DIE** survival rules; verified live in-game with Antigravity CLI (`agy`) autonomously navigating treetops, avoiding creepers/zombies/creakings/ravines at `20/20 HP`, mining `pale_oak_log`, and crafting `planks → stick → wooden_pickaxe`.
+
 ### Upcoming Milestones
-- [ ] **Milestone 2:** AI Actions & Autonomous Control (movement, mining, crafting, combat, looting)
-- [ ] **Milestone 3:** End-to-End Autonomous Run — Beat the Ender Dragon
+- [ ] **Milestone 4:** Stone Pickaxe → Iron Mining & Smelting → End-to-End Autonomous Run to Beat the Ender Dragon
 
 # Minecraft Hello World Mod (Fabric)
 
