@@ -27,7 +27,7 @@ def call_provider(provider: str, full_prompt: str, custom_cmd: str | None = None
     elif p == "claude":
         cmd = ["claude", "-p", full_prompt]
     elif p == "codex":
-        cmd = ["codex", "exec", full_prompt]
+        cmd = ["codex", "exec", "--skip-git-repo-check", full_prompt]
     elif p == "cmd" and custom_cmd:
         cmd = shlex.split(custom_cmd) + [full_prompt]
     else:
